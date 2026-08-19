@@ -208,6 +208,50 @@ def report(rows, out):
               f"  ({row[5]}/{row[6]} covered)", file=out)
 
 
+def check_gates(rows, gates, out):
+    """Report services whose coverage fell below its recorded minimum.
+
+    Returns the list of failures. A gated service with no measured lines is a
+    failure too: a report that vanished must not read as a pass.
+    """
+    failures = []
+    measured = {row[0] for row in rows}
+    for service, minimums in sorted(gates["services"].items()):
+        if service not in measured:
+            failures.append(f"{service}: no coverage report")
+            continue
+        for label, predicate in (("critical", lambda r: r[4].startswith("CC")),
+                                 ("total", lambda r: True)):
+            minimum = minimums.get(label)
+            if minimum is None:
+                continue
+            covered, total, _, _ = summarize(
+                rows, lambda r, p=predicate, s=service: r[0] == s and p(r))
+            actual = 100.0 * covered / total if total else 0.0
+            status = "ok" if actual >= minimum else "FAIL"
+            print(f"{status:4s} {service:20s} {label:8s} {covered:4d}/{total:4d} ="
+                  f" {actual:5.1f}%  (minimum {minimum:.1f}%)", file=out)
+            if status == "FAIL":
+                failures.append(f"{service} {label} coverage {actual:.1f}%"
+                                f" is below the {minimum:.1f}% minimum")
+    return failures
+
+
+def enforce_gates(rows, gates_path, summary_path):
+    """Print the gate table and exit non-zero when any minimum is missed."""
+    with open(gates_path, encoding="utf-8") as handle:
+        gates = json.load(handle)
+    print("\n=== COVERAGE GATES ===")
+    failures = check_gates(rows, gates, sys.stdout)
+    if summary_path:
+        with open(summary_path, "a", encoding="utf-8") as handle:
+            print("\n### Coverage gates\n\n```", file=handle)
+            check_gates(rows, gates, handle)
+            print("```", file=handle)
+    if failures:
+        raise SystemExit("coverage gate failed:\n  " + "\n  ".join(failures))
+
+
 def main():
     """Aggregate every available report and print the compliance tables."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -221,6 +265,9 @@ def main():
                         help="write the per-unit rows to this CSV path")
     parser.add_argument("--summary", default=None,
                         help="append the summary tables to this file as well as stdout")
+    parser.add_argument("--gates", default=None,
+                        help="enforce the per-service minimums in this JSON file, "
+                             "exiting non-zero when coverage drops below them")
     args = parser.parse_args()
 
     with open(args.classify, encoding="utf-8") as handle:
@@ -264,6 +311,9 @@ def main():
             print("```", file=handle)
             report(rows, handle)
             print("```", file=handle)
+
+    if args.gates:
+        enforce_gates(rows, args.gates, args.summary)
 
 
 if __name__ == "__main__":

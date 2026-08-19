@@ -115,7 +115,7 @@ jobs:
           pattern: coverage-*
           merge-multiple: true
           path: coverage-artifacts
-      - name: aggregate into compliance buckets
+      - name: aggregate into compliance buckets and enforce gates
         run: |
           set -euo pipefail
           mkdir -p coverage-out
@@ -124,8 +124,12 @@ jobs:
           python3 tools/coverage/analyze.py \
             --coverage-dir coverage-out \
             --csv coverage-out/per_unit_coverage.csv \
-            --summary "$GITHUB_STEP_SUMMARY"
+            --summary "$GITHUB_STEP_SUMMARY" \
+            --gates tools/coverage/gates.json
+      # Keep the report even when the gate fails: the numbers are the evidence
+      # for whether the gate or the change is wrong.
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: compliance-coverage
           path: coverage-out

@@ -1,0 +1,17 @@
+{
+  "_comment": [
+    "Minimum line coverage per service, in percent. Each value is the level",
+    "measured after the targeted tests landed, floored to the nearest whole",
+    "percent; raise a value when coverage improves, never lower one without",
+    "saying why in the PR. Services are added here once they have tests:",
+    "ledgermonolith and frontend are still 0% and are gated by their own",
+    "stacks, so they are absent rather than pinned at 0."
+  ],
+  "services": {
+    "balancereader": {"critical": 95.0, "total": 75.0},
+    "transactionhistory": {"critical": 93.0, "total": 75.0},
+    "ledgerwriter": {"critical": 92.0, "total": 67.0},
+    "userservice": {"critical": 92.0, "total": 92.0},
+    "contacts": {"critical": 92.0, "total": 91.0}
+  }
+}
