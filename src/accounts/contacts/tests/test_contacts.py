@@ -43,9 +43,9 @@ def create_new_contact(**kwargs):
     return example_contact
 
 
-class TestContacts(unittest.TestCase):
+class ContactsTestCase(unittest.TestCase):
     """
-    Tests cases for contacts
+    Base case wiring a contacts test client to a mocked database
     """
 
     def setUp(self):
@@ -75,6 +75,12 @@ class TestContacts(unittest.TestCase):
                     self.flask_app.config["PUBLIC_KEY"] = EXAMPLE_PUBLIC_KEY
                     # mock return value of get_contacts to return empty
                     self.mocked_db.return_value.get_contacts.return_value = []
+
+
+class TestContacts(ContactsTestCase):
+    """
+    Tests cases for contacts
+    """
 
     def test_version_endpoint_returns_200_status_code_correct_version(self):
         """test if correct version is returned"""
@@ -315,6 +321,88 @@ class TestContacts(unittest.TestCase):
         self.assertEqual(response.status_code, 401)
         # assert we get correct error message
         self.assertEqual(response.data, b"authentication denied")
+
+
+class TestContactsAuthorization(ContactsTestCase):
+    """
+    Tests cases for authorizing contacts requests
+    """
+
+    def test_get_contacts_401_missing_authorization_header(self):
+        """test getting a list of contacts without an Authorization header"""
+        # send request to test client without any Authorization header
+        response = self.test_app.get("/contacts/{}".format(EXAMPLE_USER))
+        # assert 401 response code
+        self.assertEqual(response.status_code, 401)
+        # assert we get correct error message
+        self.assertEqual(response.data, b"authentication denied")
+        # assert no contacts were read for an unauthenticated caller
+        self.mocked_db.return_value.get_contacts.assert_not_called()
+
+    def test_get_contacts_401_token_for_another_user(self):
+        """test getting another user's contacts with a valid token"""
+        # send a valid token for EXAMPLE_USER, but ask for another user
+        response = self.test_app.get(
+            "/contacts/{}".format("someoneelse"), headers=EXAMPLE_HEADERS
+        )
+        # assert 401 response code
+        self.assertEqual(response.status_code, 401)
+        # assert we get correct error message
+        self.assertEqual(response.data, b"authentication denied")
+        # assert no contacts were read for the other user
+        self.mocked_db.return_value.get_contacts.assert_not_called()
+
+    def test_create_contact_401_missing_authorization_header(self):
+        """test adding a contact without an Authorization header"""
+        # send request to test client without any Authorization header
+        response = self.test_app.post(
+            "/contacts/{}".format(EXAMPLE_USER),
+            headers={"content-type": "application/json"},
+            data=json.dumps(create_new_contact()),
+        )
+        # assert 401 response code
+        self.assertEqual(response.status_code, 401)
+        # assert we get correct error message
+        self.assertEqual(response.data, b"authentication denied")
+        # assert nothing was written for an unauthenticated caller
+        self.mocked_db.return_value.add_contact.assert_not_called()
+
+    def test_create_contact_401_token_for_another_user(self):
+        """test adding a contact to another user's list with a valid token"""
+        # send a valid token for EXAMPLE_USER, but write to another user
+        response = self.test_app.post(
+            "/contacts/{}".format("someoneelse"),
+            headers=EXAMPLE_HEADERS,
+            data=json.dumps(create_new_contact()),
+        )
+        # assert 401 response code
+        self.assertEqual(response.status_code, 401)
+        # assert we get correct error message
+        self.assertEqual(response.data, b"authentication denied")
+        # assert nothing was written to the other user's list
+        self.mocked_db.return_value.add_contact.assert_not_called()
+
+    def test_create_contact_400_status_code_missing_required_fields(self):
+        """test adding a contact with each required field left out"""
+        for field in ("label", "account_num", "routing_num", "is_external"):
+            incomplete_contact = create_new_contact()
+            del incomplete_contact[field]
+            # send request to test client
+            response = self.test_app.post(
+                "/contacts/{}".format(EXAMPLE_USER),
+                headers=EXAMPLE_HEADERS,
+                data=json.dumps(incomplete_contact),
+            )
+            # assert 400 response code
+            self.assertEqual(response.status_code, 400)
+            # assert we get correct error message
+            self.assertEqual(response.data, b"missing required field(s)")
+
+
+class TestContactsFailures(ContactsTestCase):
+    """
+    Tests cases for contacts database failures
+    """
 
     def test_get_contacts_500_get_contacts_failure(self):
         """test getting contacts but throws SQL error"""

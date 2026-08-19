@@ -247,6 +247,18 @@ class TestUserservice(unittest.TestCase):
             'user {} does not exist'.format(example_user_request['username']).encode()
         )
 
+    def test_login_database_failure_500_status_code_error_message(self):
+        """test logging in when the user database is unreachable"""
+        # mock get_user to fail like an unreachable database
+        self.mocked_db.return_value.get_user.side_effect = SQLAlchemyError()
+        # send request to test client
+        response = self.test_app.get(
+            '/login', query_string=EXAMPLE_USER_REQUEST.copy()
+        )
+        # assert 500 response, and that no token is issued
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(response.data, b'failed to retrieve user information')
+
     def test_create_user_400_status_code_invalid_username(self,):
         """test adding a contact with invalid labels """
         # mock return value of get_user which checks if user exists as None
