@@ -44,3 +44,24 @@ Services without a `tests/` directory are still measured (all lines uncovered)
 so that their code stays in the denominator. A module with no tests produces no
 `jacoco.exec`, so the workflow reports it from the compiled classes with the
 JaCoCo CLI instead — see the `java` job.
+
+## Gates
+
+`gates.json` records the minimum line coverage each service must keep, as a
+percentage of critical and of total lines. CI enforces it:
+
+```sh
+python3 tools/coverage/analyze.py --gates tools/coverage/gates.json
+```
+
+The minimums are the levels actually measured after the targeted tests landed,
+floored to a whole percent — they are a ratchet against regression, not a
+target. Adding uncovered code to a gated service lowers its percentage and
+fails the job, so cover it or raise the coverage elsewhere in the same change.
+Raise a minimum when coverage improves; lowering one needs a reason in the PR.
+A gated service whose report goes missing fails too, rather than passing by
+being absent from the aggregate.
+
+Services are listed once they have tests. `ledgermonolith` and `frontend` are
+still at 0% and are gated by their own stacks, so they are deliberately absent
+here rather than pinned at 0.
