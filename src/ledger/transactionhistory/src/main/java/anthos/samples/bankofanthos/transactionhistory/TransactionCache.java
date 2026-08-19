@@ -46,6 +46,13 @@ public class TransactionCache {
     @Autowired
     private TransactionRepository dbRepo;
 
+    TransactionCache() {
+    }
+
+    TransactionCache(TransactionRepository dbRepo) {
+        this.dbRepo = dbRepo;
+    }
+
 
     /**
      * Initializes the LoadingCache for the TransactionHistoryController
