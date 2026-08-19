@@ -48,6 +48,7 @@ public final class TransactionHistoryController {
 
     private static final Logger LOGGER =
         LogManager.getLogger(TransactionHistoryController.class);
+    private static final int DEFAULT_HISTORY_LIMIT = 100;
 
     @Autowired
     private TransactionRepository dbRepo;
@@ -55,7 +56,7 @@ public final class TransactionHistoryController {
     @Value("${EXTRA_LATENCY_MILLIS:#{null}}")
     private Integer extraLatencyMillis;
     @Value("${HISTORY_LIMIT:100}")
-    private Integer historyLimit;
+    private Integer historyLimit = DEFAULT_HISTORY_LIMIT;
     private String version;
 
     private JWTVerifier verifier;
