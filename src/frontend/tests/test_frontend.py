@@ -18,26 +18,13 @@ Tests for the frontend app fixture, its probes and its display formatters
 
 import unittest
 
+from frontend.tests.base import FrontendTestCase
 from frontend.tests.constants import (
     CLUSTER_NAME,
     POD_ZONE,
     VERSION,
-    create_test_app,
     example_timestamp,
-    patched_environment,
 )
-
-
-class FrontendTestCase(unittest.TestCase):
-    """Base case wiring a frontend test client to a mocked environment"""
-
-    def setUp(self):
-        """Build the app with its environment, key file and metadata mocked"""
-        environment = patched_environment()
-        environment.start()
-        self.addCleanup(environment.stop)
-        self.app = create_test_app()
-        self.test_app = self.app.test_client()
 
 
 class TestFrontendProbes(FrontendTestCase):
