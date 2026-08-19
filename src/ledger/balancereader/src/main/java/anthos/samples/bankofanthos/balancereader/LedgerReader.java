@@ -58,6 +58,14 @@ public final class LedgerReader {
     private LedgerReaderCallback callback;
     private long latestTransactionId;
 
+    LedgerReader() {
+    }
+
+    LedgerReader(TransactionRepository dbRepo, int pollMs) {
+        this.dbRepo = dbRepo;
+        this.pollMs = pollMs;
+    }
+
     /**
      * LedgerReader setup
      * Synchronously loads all existing transactions, and then starts
@@ -67,6 +75,21 @@ public final class LedgerReader {
      * @throws IllegalStateException if callback is null
      */
     public void startWithCallback(LedgerReaderCallback callback)
+        throws IllegalStateException {
+        initWithCallback(callback);
+        this.backgroundThread = new Thread(this::pollLoop);
+        LOGGER.info("Starting background thread.");
+        this.backgroundThread.start();
+    }
+
+    /**
+     * Registers the callback and synchronously reads the ledger's latest
+     * transaction id, without starting the background thread.
+     *
+     * @param callback to process transactions
+     * @throws IllegalStateException if callback is null
+     */
+    void initWithCallback(LedgerReaderCallback callback)
         throws IllegalStateException {
         if (callback == null) {
             throw new IllegalStateException("callback is null");
@@ -82,41 +105,57 @@ public final class LedgerReader {
             | DataAccessResourceFailureException e) {
             LOGGER.warn("Could not contact ledger database at init");
         }
-        this.backgroundThread = new Thread(new Runnable() {
-            @Override
-            public void run() {
-                boolean alive = true;
-                while (alive) {
-                    // sleep between polls
-                    try {
-                        Thread.sleep(pollMs);
-                    } catch (InterruptedException e) {
-                        LOGGER.warn("LedgerReader sleep interrupted");
-                    }
-                    // check for new updates in ledger
-                    Long remoteLatest = STARTING_TRANSACTION_ID;
-                    try {
-                        remoteLatest = getLatestTransactionId();
-                    } catch (ResourceAccessException
-                        | DataAccessResourceFailureException e) {
-                        remoteLatest = latestTransactionId;
-                        LOGGER.warn("Could not reach ledger database");
-                    }
-                    // if there are new transactions, poll the database
-                    if (remoteLatest > latestTransactionId) {
-                        latestTransactionId =
-                                pollTransactions(latestTransactionId);
-                    } else if (remoteLatest < latestTransactionId) {
-                        // remote database out of sync
-                        // suspend processing transactions to reset service
-                        alive = false;
-                        LOGGER.error("Remote transaction id out of sync");
-                    }
-                }
+    }
+
+    /**
+     * Polls the ledger until it reports a transaction id older than the one
+     * already processed, which means the remote database is out of sync.
+     */
+    private void pollLoop() {
+        boolean alive = true;
+        while (alive) {
+            // sleep between polls
+            try {
+                Thread.sleep(pollMs);
+            } catch (InterruptedException e) {
+                LOGGER.warn("LedgerReader sleep interrupted");
             }
-        });
-        LOGGER.info("Starting background thread.");
-        this.backgroundThread.start();
+            alive = pollOnce();
+        }
+    }
+
+    /**
+     * Processes any transactions added to the ledger since the last poll.
+     *
+     * @return false if the remote ledger is out of sync and polling must stop
+     */
+    boolean pollOnce() {
+        // check for new updates in ledger
+        long remoteLatest = STARTING_TRANSACTION_ID;
+        try {
+            remoteLatest = getLatestTransactionId();
+        } catch (ResourceAccessException
+            | DataAccessResourceFailureException e) {
+            remoteLatest = latestTransactionId;
+            LOGGER.warn("Could not reach ledger database");
+        }
+        // if there are new transactions, poll the database
+        if (remoteLatest > latestTransactionId) {
+            latestTransactionId = pollTransactions(latestTransactionId);
+        } else if (remoteLatest < latestTransactionId) {
+            // remote database out of sync
+            // suspend processing transactions to reset service
+            LOGGER.error("Remote transaction id out of sync");
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Returns the id of the latest transaction processed so far.
+     */
+    long getLatestProcessedTransactionId() {
+        return latestTransactionId;
     }
 
     /**
