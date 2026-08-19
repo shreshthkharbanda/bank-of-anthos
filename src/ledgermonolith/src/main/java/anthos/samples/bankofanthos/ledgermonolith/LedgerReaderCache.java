@@ -46,6 +46,13 @@ public class LedgerReaderCache {
     @Autowired
     private TransactionRepository dbRepo;
 
+    LedgerReaderCache() {
+    }
+
+    LedgerReaderCache(TransactionRepository dbRepo) {
+        this.dbRepo = dbRepo;
+    }
+
 
     /**
      * Combined cache for BalanceReader and TransactionHistory.
