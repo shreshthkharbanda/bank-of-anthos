@@ -48,13 +48,13 @@ jobs:
           set -euo pipefail
           uv sync --all-groups
           mkdir -p "${{ github.workspace }}/coverage-out"
-          # Services without a tests/ directory are still measured, so their
-          # uncovered lines stay in the compliance denominator.
-          if [ -d tests ]; then
-            uv run --with 'pytest>=7.4,<9' --with 'coverage[toml]>=7.6,<8' \
-              coverage run -m pytest tests
-          else
-            uv run --with 'coverage[toml]>=7.6,<8' coverage run -c pass
+          # A service with no tests collects no data but is still reported, so
+          # its uncovered lines stay in the compliance denominator.
+          status=0
+          uv run --with 'pytest>=7.4,<9' --with 'coverage[toml]>=7.6,<8' \
+            coverage run -m pytest || status=$?
+          if [ "$status" -ne 0 ] && [ "$status" -ne 5 ]; then
+            exit "$status"
           fi
           uv run --with 'coverage[toml]>=7.6,<8' coverage json \
             -o "${{ github.workspace }}/coverage-out/cov_${{ matrix.service }}.json"

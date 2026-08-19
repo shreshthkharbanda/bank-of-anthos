@@ -22,15 +22,16 @@ to the job summary. To reproduce locally:
 
 ```sh
 # Python services
-export COVERAGE_RCFILE=$PWD/tools/coverage/.coveragerc
-mkdir -p coverage-out
+export REPO=$PWD
+export COVERAGE_RCFILE=$REPO/tools/coverage/.coveragerc
+mkdir -p "$REPO/coverage-out"
 for svc in accounts/userservice accounts/contacts frontend loadgenerator; do
   name=$(basename "$svc")
-  (cd "src/$svc" && uv sync --all-groups \
-    && uv run --with 'pytest>=7.4,<9' --with 'coverage[toml]>=7.6,<8' \
-         coverage run -m pytest tests \
-    && uv run --with 'coverage[toml]>=7.6,<8' coverage json \
-         -o "../../../coverage-out/cov_$name.json")
+  (cd "src/$svc" && uv sync --all-groups
+   # exit code 5 means no tests collected, which is itself a measured result
+   uv run --with 'pytest>=7.4,<9' --with 'coverage[toml]>=7.6,<8' coverage run -m pytest
+   uv run --with 'coverage[toml]>=7.6,<8' coverage json \
+     -o "$REPO/coverage-out/cov_$name.json")
 done
 
 # Java services
