@@ -1,0 +1,131 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+name: unit-tests
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  python:
+    name: python (${{ matrix.service }})
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: userservice
+            dir: src/accounts/userservice
+          - service: contacts
+            dir: src/accounts/contacts
+          - service: frontend
+            dir: src/frontend
+          - service: loadgenerator
+            dir: src/loadgenerator
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: unit tests with coverage
+        working-directory: ${{ matrix.dir }}
+        env:
+          COVERAGE_RCFILE: ${{ github.workspace }}/tools/coverage/.coveragerc
+        run: |
+          set -euo pipefail
+          uv sync --all-groups
+          mkdir -p "${{ github.workspace }}/coverage-out"
+          # Services without a tests/ directory are still measured, so their
+          # uncovered lines stay in the compliance denominator.
+          if [ -d tests ]; then
+            uv run --with 'pytest>=7.4,<9' --with 'coverage[toml]>=7.6,<8' \
+              coverage run -m pytest tests
+          else
+            uv run --with 'coverage[toml]>=7.6,<8' coverage run -c pass
+          fi
+          uv run --with 'coverage[toml]>=7.6,<8' coverage json \
+            -o "${{ github.workspace }}/coverage-out/cov_${{ matrix.service }}.json"
+          uv run --with 'coverage[toml]>=7.6,<8' coverage report
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-${{ matrix.service }}
+          path: coverage-out/cov_${{ matrix.service }}.json
+
+  java:
+    name: java (maven modules)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'maven'
+      - name: unit tests with coverage
+        run: ./mvnw -B --no-transfer-progress verify
+      - name: collect jacoco reports
+        run: |
+          set -euo pipefail
+          mkdir -p coverage-out
+          # A module with no tests produces no jacoco.exec, and therefore no
+          # report at all, which would drop its lines from the denominator.
+          # Report those modules straight from the compiled classes instead.
+          ./mvnw -B --no-transfer-progress \
+            org.apache.maven.plugins:maven-dependency-plugin:3.6.1:copy \
+            -Dartifact=org.jacoco:org.jacoco.cli:0.8.15:jar:nodeps \
+            -DoutputDirectory="${{ github.workspace }}/.jacoco-cli"
+          for module in src/ledger/ledgerwriter src/ledger/transactionhistory \
+                        src/ledger/balancereader src/ledgermonolith; do
+            service="$(basename "$module")"
+            report="$module/target/site/jacoco/jacoco.xml"
+            if [ -f "$report" ]; then
+              cp "$report" "coverage-out/jacoco_${service}.xml"
+            else
+              java -jar "${{ github.workspace }}"/.jacoco-cli/org.jacoco.cli-*-nodeps.jar \
+                report --classfiles "$module/target/classes" \
+                --xml "coverage-out/jacoco_${service}.xml"
+            fi
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-java
+          path: coverage-out/jacoco_*.xml
+
+  compliance-coverage:
+    name: compliance coverage summary
+    runs-on: ubuntu-22.04
+    needs: [python, java]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: coverage-*
+          merge-multiple: true
+          path: coverage-artifacts
+      - name: aggregate into compliance buckets
+        run: |
+          set -euo pipefail
+          mkdir -p coverage-out
+          find coverage-artifacts -name 'cov_*.json' -o -name 'jacoco_*.xml' \
+            | xargs -I{} cp {} coverage-out/
+          python3 tools/coverage/analyze.py \
+            --coverage-dir coverage-out \
+            --csv coverage-out/per_unit_coverage.csv \
+            --summary "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: compliance-coverage
+          path: coverage-out

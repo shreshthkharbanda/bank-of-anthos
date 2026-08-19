@@ -1,0 +1,117 @@
+{
+  "_doc": "Bucket assignment for coverage measurement. Buckets: CC-AUTH (authn/authz, JWT, credentials), CC-MONEY (transaction validation + money movement), CC-LEDGER (ledger integrity: reads, caches, ledger polling, transaction records), CC-PII (customer PII / account data persistence), NC (non-compliance-critical: UI rendering, health probes, telemetry, bootstrap, load generation, formatting).",
+  "python": {
+    "src/accounts/userservice/userservice.py": {
+      "default": "NC",
+      "units": {
+        "create_app.login": "CC-AUTH",
+        "create_app.create_user": "CC-PII",
+        "create_app.__validate_new_user": "CC-PII",
+        "create_app.version": "NC",
+        "create_app.readiness": "NC",
+        "create_app._shutdown": "NC",
+        "create_app": "CC-AUTH",
+        "<module>": "NC"
+      }
+    },
+    "src/accounts/userservice/db.py": {
+      "default": "CC-PII",
+      "units": {"<module>": "NC"}
+    },
+    "src/accounts/contacts/contacts.py": {
+      "default": "NC",
+      "units": {
+        "create_app.add_contact": "CC-PII",
+        "create_app._validate_new_contact": "CC-PII",
+        "create_app._check_contact_allowed": "CC-AUTH",
+        "create_app.get_contacts": "CC-AUTH",
+        "create_app.version": "NC",
+        "create_app.ready": "NC",
+        "create_app._shutdown": "NC",
+        "create_app": "CC-AUTH",
+        "<module>": "NC"
+      }
+    },
+    "src/accounts/contacts/db.py": {
+      "default": "CC-PII",
+      "units": {"<module>": "NC"}
+    },
+    "src/frontend/frontend.py": {
+      "default": "NC",
+      "units": {
+        "create_app.login": "CC-AUTH",
+        "create_app._login_helper": "CC-AUTH",
+        "create_app.login_page": "NC",
+        "create_app.logout": "CC-AUTH",
+        "create_app.consent": "CC-AUTH",
+        "create_app.consent_page": "CC-AUTH",
+        "create_app._auth_callback_helper": "CC-AUTH",
+        "create_app.signup": "CC-PII",
+        "create_app.signup_page": "NC",
+        "create_app.payment": "CC-MONEY",
+        "create_app.deposit": "CC-MONEY",
+        "create_app._submit_transaction": "CC-MONEY",
+        "create_app._add_contact": "CC-PII",
+        "create_app.home": "CC-LEDGER",
+        "create_app._populate_contact_labels": "NC",
+        "create_app.root": "NC",
+        "create_app.version": "NC",
+        "create_app.readiness": "NC",
+        "create_app.whereami": "NC",
+        "create_app.format_timestamp_day": "NC",
+        "create_app.format_timestamp_month": "NC",
+        "create_app.format_currency": "NC",
+        "create_app": "NC",
+        "create_app.decode_token": "CC-AUTH",
+        "create_app.verify_token": "CC-AUTH",
+        "<module>": "NC"
+      }
+    },
+    "src/frontend/api_call.py": {"default": "NC", "units": {}},
+    "src/frontend/traced_thread_pool_executor.py": {"default": "NC", "units": {}},
+    "src/loadgenerator/locustfile.py": {"default": "NC", "units": {}}
+  },
+  "java": {
+    "TransactionValidator": {"default": "CC-MONEY"},
+    "LedgerWriterController": {
+      "default": "CC-MONEY",
+      "units": {"version": "NC", "readiness": "NC", "<clinit>": "NC", "<init>": "NC"}
+    },
+    "JWTVerifierGenerator": {"default": "CC-AUTH"},
+    "JWTVerifierGenerator$GenerateKeyException": {"default": "CC-AUTH"},
+    "BalanceReaderController": {
+      "default": "CC-LEDGER",
+      "units": {"version": "NC", "readiness": "NC", "liveness": "NC", "<clinit>": "NC", "<init>": "NC"}
+    },
+    "TransactionHistoryController": {
+      "default": "CC-LEDGER",
+      "units": {"version": "NC", "readiness": "NC", "liveness": "NC", "<clinit>": "NC", "<init>": "NC"}
+    },
+    "LedgerMonolithController": {
+      "default": "CC-MONEY",
+      "units": {"version": "NC", "readiness": "NC", "liveness": "NC", "<clinit>": "NC", "<init>": "NC",
+                "getBalance": "CC-LEDGER", "getTransactions": "CC-LEDGER", "processTransaction": "CC-LEDGER"}
+    },
+    "LedgerReader": {"default": "CC-LEDGER"},
+    "LedgerReaderCallback": {"default": "CC-LEDGER"},
+    "LedgerReader$1": {"default": "CC-LEDGER"},
+    "BalanceCache": {"default": "CC-LEDGER"},
+    "BalanceCache$1": {"default": "CC-LEDGER"},
+    "TransactionCache": {"default": "CC-LEDGER"},
+    "TransactionCache$1": {"default": "CC-LEDGER"},
+    "LedgerReaderCache": {"default": "CC-LEDGER"},
+    "LedgerReaderCache$1": {"default": "CC-LEDGER"},
+    "Transaction": {"default": "CC-LEDGER"},
+    "TransactionRepository": {"default": "CC-LEDGER"},
+    "AccountInfo": {"default": "CC-LEDGER"},
+    "ExceptionMessages": {"default": "NC"},
+    "LedgerWriterApplication": {"default": "NC"},
+    "LedgerWriterApplication$1": {"default": "NC"},
+    "BalanceReaderApplication": {"default": "NC"},
+    "BalanceReaderApplication$1": {"default": "NC"},
+    "TransactionHistoryApplication": {"default": "NC"},
+    "TransactionHistoryApplication$1": {"default": "NC"},
+    "LedgerMonolithApplication": {"default": "NC"},
+    "LedgerMonolithApplication$1": {"default": "NC"}
+  }
+}
