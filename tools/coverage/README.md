@@ -62,6 +62,6 @@ Raise a minimum when coverage improves; lowering one needs a reason in the PR.
 A gated service whose report goes missing fails too, rather than passing by
 being absent from the aggregate.
 
-Services are listed once they have tests. `ledgermonolith` and `frontend` are
-still at 0% and are gated by their own stacks, so they are deliberately absent
-here rather than pinned at 0.
+Services are listed once they have tests. `frontend` is still at 0% and is
+gated by its own stack, so it is deliberately absent here rather than pinned
+at 0.
