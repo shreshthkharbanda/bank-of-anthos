@@ -42,6 +42,13 @@ public class BalanceCache {
     @Autowired
     private TransactionRepository dbRepo;
 
+    BalanceCache() {
+    }
+
+    BalanceCache(TransactionRepository dbRepo) {
+        this.dbRepo = dbRepo;
+    }
+
     /**
      * Initializes the LoadingCache for the BalanceReaderController
      *
